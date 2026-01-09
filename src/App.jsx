@@ -74,6 +74,16 @@ export default function App(){
           const max = parseInt(obj.maxplaytime || obj.max || obj["max play time"] || "") || 0;
           const total = [String(obj.totaltime || obj["total time"] || "").toLowerCase()].some(v => ["true","1","x","yes","y"].includes(v));
           const timeByPlayerFlag = [String(obj["time by player"] || obj["time_by_player"] || obj["timebyplayer"] || "").toLowerCase()].some(v => ["true","1","x","yes","y"].includes(v));
+          // parse last-played date columns (if present)
+          const parseDateVal = (v) => {
+            if (v == null || v === "") return null;
+            const t = Date.parse(String(v));
+            return Number.isNaN(t) ? null : t;
+          };
+          const lastPlayedGuysRaw = obj["last played guys"] ?? obj["last_played_guys"] ?? obj["lastplayedguys"] ?? obj["last played - guys"] ?? "";
+          const lastPlayedFamilyRaw = obj["last played family"] ?? obj["last_played_family"] ?? obj["lastplayedfamily"] ?? obj["last played - family"] ?? "";
+          const lastPlayedGuys = parseDateVal(lastPlayedGuysRaw);
+          const lastPlayedFamily = parseDateVal(lastPlayedFamilyRaw);
           // Determine playerCounts:
           // 1) If a combined field exists (playercounts or players), parse it (comma-separated)
           // 2) Otherwise, detect header columns that are numeric (e.g. "2", "3", "4") and treat truthy values (TRUE/1/X) as support for that player count
@@ -136,6 +146,8 @@ export default function App(){
             maxPlayTime: max,
             TotalTime: total,
             timeByPlayer: timeByPlayerFlag,
+            lastPlayedGuys,
+            lastPlayedFamily,
             playerCounts: playerCounts.length ? playerCounts : [2],
             audienceOptions: options,
           };

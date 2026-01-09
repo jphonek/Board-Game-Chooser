@@ -18,6 +18,12 @@ export default function ResultsView({state}){
       }
       return arr;
     }
+    if(sortPref === "Longest Since Played - Guys"){
+      return list.slice().sort((a,b)=> (a.game.lastPlayedGuys || 0) - (b.game.lastPlayedGuys || 0));
+    }
+    if(sortPref === "Longest Since Played - Family"){
+      return list.slice().sort((a,b)=> (a.game.lastPlayedFamily || 0) - (b.game.lastPlayedFamily || 0));
+    }
     if(sortPref === "Alphabetically"){
       return list.slice().sort((a,b)=> a.game.name.localeCompare(b.game.name));
     }
@@ -44,7 +50,12 @@ export default function ResultsView({state}){
     )
   }else{
     // single list
-    const title = sortPref === "Alphabetically" ? "All games matching criteria:" : sortPref === "Longest to shortest" ? "Games sorted from longest to shortest:" : "Games sorted from shortest to longest:";
+    let title;
+    if (sortPref === "Alphabetically") title = "All games matching criteria:";
+    else if (sortPref === "Longest to shortest") title = "Games sorted from longest to shortest:";
+    else if (sortPref === "Longest Since Played - Guys") title = "Games longest since played (Guys):";
+    else if (sortPref === "Longest Since Played - Family") title = "Games longest since played (Family):";
+    else title = "Games sorted from shortest to longest:";
     const sorted = sortResults(results);
     return (
       <div>

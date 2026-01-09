@@ -92,6 +92,7 @@ export default function InputView({ state, setState }) {
       setRange([0, 190]);
       setPlayers(2);
           setSelectedAudiences({});
+          persistInputParams({ players: 2, range: [0,190], selectedAudiences: {} });
     }}
   >
     Reset
@@ -107,7 +108,11 @@ export default function InputView({ state, setState }) {
           min="1"
           max="7"
           value={players}
-          onChange={(e) => setPlayers(Number(e.target.value))}
+          onChange={(e) => {
+            const v = Number(e.target.value);
+            setPlayers(v);
+            persistInputParams({ players: v });
+          }}
         />
       </div>
 
@@ -131,7 +136,10 @@ export default function InputView({ state, setState }) {
             max={190}
             step={10}
             value={range}
-            onChange={setRange}
+            onChange={(r) => {
+              setRange(r);
+              persistInputParams({ range: r });
+            }}
             trackStyle={[{ backgroundColor: "#3b82f6", height: 8 }]}
             handleStyle={[
               { borderColor: "#3b82f6", height: 20, width: 20 },
@@ -175,12 +183,13 @@ export default function InputView({ state, setState }) {
                     color: sel === "include" ? "white" : "inherit",
                     borderRadius: 6,
                   }}
-                  onClick={() =>
-                    setSelectedAudiences((prev) => ({
-                      ...prev,
-                      [opt]: prev[opt] === "include" ? undefined : "include",
-                    }))
-                  }
+                  onClick={() => {
+                    const next = { ...(selectedAudiences || {}) };
+                    next[opt] = next[opt] === "include" ? undefined : "include";
+                    if (!next[opt]) delete next[opt];
+                    setSelectedAudiences(next);
+                    persistInputParams({ selectedAudiences: next });
+                  }}
                 >
                   Include
                 </button>
@@ -192,12 +201,13 @@ export default function InputView({ state, setState }) {
                     color: sel === "exclude" ? "white" : "inherit",
                     borderRadius: 6,
                   }}
-                  onClick={() =>
-                    setSelectedAudiences((prev) => ({
-                      ...prev,
-                      [opt]: prev[opt] === "exclude" ? undefined : "exclude",
-                    }))
-                  }
+                  onClick={() => {
+                    const next = { ...(selectedAudiences || {}) };
+                    next[opt] = next[opt] === "exclude" ? undefined : "exclude";
+                    if (!next[opt]) delete next[opt];
+                    setSelectedAudiences(next);
+                    persistInputParams({ selectedAudiences: next });
+                  }}
                 >
                   Exclude
                 </button>
@@ -217,6 +227,8 @@ export default function InputView({ state, setState }) {
             <option>Longest to shortest</option>
             <option>Shortest to longest</option>
             <option>Alphabetically</option>
+            <option>Longest Since Played - Guys</option>
+            <option>Longest Since Played - Family</option>
           </select>
         </div>
       </div>
