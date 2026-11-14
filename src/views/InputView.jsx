@@ -151,6 +151,24 @@ export default function InputView({ state, setState }) {
       </div>
 
       <div className="card">
+        <div style={{ marginTop: 12 }}>
+          <h3>Results Display</h3>
+          <select
+            className="input"
+            value={s.sortPreference}
+            onChange={(e) => setState((st) => ({ ...st, settings: { ...st.settings, sortPreference: e.target.value } }))}
+          >
+            <option>Random</option>
+            <option>Longest to shortest</option>
+            <option>Shortest to longest</option>
+            <option>Alphabetically</option>
+            <option>Longest Since Played - Guys</option>
+            <option>Longest Since Played - Family</option>
+          </select>
+        </div>
+      </div>
+
+      <div className="card">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <strong>Player Options</strong>
           <div className="small">
@@ -215,25 +233,9 @@ export default function InputView({ state, setState }) {
             );
           })}
         </div>
-
-        <div style={{ marginTop: 12 }}>
-          <h3>Results Display</h3>
-          <select
-            className="input"
-            value={s.sortPreference}
-            onChange={(e) => setState((st) => ({ ...st, settings: { ...st.settings, sortPreference: e.target.value } }))}
-          >
-            <option>Random</option>
-            <option>Longest to shortest</option>
-            <option>Shortest to longest</option>
-            <option>Alphabetically</option>
-            <option>Longest Since Played - Guys</option>
-            <option>Longest Since Played - Family</option>
-          </select>
-        </div>
       </div>
 
-</div>
     </div>
+  </div>
   );
 }

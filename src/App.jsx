@@ -13,6 +13,7 @@ const DEFAULT_OPTIONS = [
   "Cooperative",
   "Nolan",
   "Reid",
+  "Steph",
 ];
 const SHEET_ID = "1JVJlhg5NDrGmB638MyGaSsYAcNHw78SPX4GDfqDMhfQ";
 
