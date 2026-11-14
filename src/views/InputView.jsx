@@ -92,7 +92,6 @@ export default function InputView({ state, setState }) {
       setRange([0, 190]);
       setPlayers(2);
           setSelectedAudiences({});
-          persistInputParams({ players: 2, range: [0,190], selectedAudiences: {} });
     }}
   >
     Reset
@@ -235,7 +234,7 @@ export default function InputView({ state, setState }) {
         </div>
       </div>
 
+</div>
     </div>
-  </div>
   );
 }
