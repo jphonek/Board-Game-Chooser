@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import InputView from "./views/InputView";
 import LibraryView from "./views/LibraryView";
 import ResultsView from "./views/ResultsView";
+import { SHEET_ID, formatSheetDate, sendSheetWrite, sheetDateValuesMatch } from "./sheets";
 
 const LOCAL_KEY = "bgchooser_v1";
 const DEFAULT_OPTIONS = [
@@ -15,8 +16,6 @@ const DEFAULT_OPTIONS = [
   "Reid",
   "Steph",
 ];
-const SHEET_ID = "1JVJlhg5NDrGmB638MyGaSsYAcNHw78SPX4GDfqDMhfQ";
-
 function loadState(){
   try{
     const raw = localStorage.getItem(LOCAL_KEY);
@@ -36,35 +35,30 @@ export default function App(){
   const [state, setState] = useState(()=>loadState());
   useEffect(()=> saveState(state), [state]);
 
-  // Load games from Google Sheets (single source of truth) when an API key is present
-  useEffect(() => {
-    let cancelled = false;
-    async function loadFromSheets() {
-      try {
-        const apiKey = state.sheetApiKey;
-        if (!apiKey) return;
+  const refreshSheet = useCallback(async () => {
+    const apiKey = state.sheetApiKey;
+    if (!apiKey) throw new Error("Google Sheets API key is not configured.");
 
-        // Get first sheet title
-        const metaRes = await fetch(
-          `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}?fields=sheets.properties.title&key=${apiKey}`
-        );
-        if (!metaRes.ok) throw new Error("Failed to fetch sheet metadata");
-        const meta = await metaRes.json();
-        const title = meta.sheets && meta.sheets[0] && meta.sheets[0].properties && meta.sheets[0].properties.title ? meta.sheets[0].properties.title : null;
-        if (!title) throw new Error("No sheet title found");
+    const metaRes = await fetch(
+      `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}?fields=sheets.properties.title&key=${apiKey}`
+    );
+    if (!metaRes.ok) throw new Error("Failed to fetch sheet metadata.");
+    const meta = await metaRes.json();
+    const title = meta.sheets?.[0]?.properties?.title;
+    if (!title) throw new Error("No sheet title found.");
 
-        // Fetch values from first sheet (columns A:Z)
-        const range = encodeURIComponent(`${title}!A:Z`);
-        const valuesRes = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/${range}?key=${apiKey}`);
-        if (!valuesRes.ok) throw new Error("Failed to fetch sheet values");
-        const valuesJson = await valuesRes.json();
-        const rows = valuesJson.values || [];
-        if (rows.length < 1) return; // no data
+    const range = encodeURIComponent(`${title}!A:Z`);
+    const valuesRes = await fetch(
+      `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/${range}?key=${apiKey}`
+    );
+    if (!valuesRes.ok) throw new Error("Failed to fetch sheet values.");
+    const valuesJson = await valuesRes.json();
+    const rows = valuesJson.values || [];
+    if (rows.length < 1) throw new Error("The spreadsheet has no header row.");
 
-        const headers = rows[0].map((h) => String(h).trim().toLowerCase());
-        const dataRows = rows.slice(1);
-
-        const parsed = dataRows.map((cols) => {
+    const headers = rows[0].map((h) => String(h).trim().toLowerCase());
+    const dataRows = rows.slice(1);
+    const parsed = dataRows.map((cols, rowIndex) => {
           const obj = {};
           headers.forEach((h, i) => {
             obj[h] = cols[i] ?? "";
@@ -142,6 +136,7 @@ export default function App(){
 
           return {
             id: crypto.randomUUID(),
+            sheetRowIndex: rowIndex,
             name,
             minPlayTime: min,
             maxPlayTime: max,
@@ -154,19 +149,73 @@ export default function App(){
           };
         }).filter(g => g.name);
 
-        if (cancelled) return;
-        setState((s) => ({ ...s, games: parsed, sheetValues: rows, sheetHeaders: headers, sheetLastSync: Date.now(), sheetLoadError: null }));
-      } catch (err) {
-        console.error("Error loading sheet:", err);
-        setState((s) => ({ ...s, sheetLoadError: String(err) }));
+    setState((s) => ({
+      ...s,
+      games: parsed,
+      sheetValues: rows,
+      sheetHeaders: headers,
+      sheetLastSync: Date.now(),
+      sheetLoadError: null,
+    }));
+    return rows;
+  }, [state.sheetApiKey]);
+
+  const logPlay = useCallback(async (game, group) => {
+    const dateField = group === "Guys" ? "lastPlayedGuys" : "lastPlayedFamily";
+    const dateHeader = group === "Guys" ? "lastplayedguys" : "lastplayedfamily";
+    const headers = state.sheetValues?.[0] || [];
+    const columnIndex = headers.findIndex((header) =>
+      String(header).trim().toLowerCase().replace(/[\s_-]+/g, "") === dateHeader
+    );
+    if (columnIndex < 0) throw new Error(`The sheet is missing the Last Played ${group} column.`);
+    const rowIndex = Number.isInteger(game.sheetRowIndex)
+      ? game.sheetRowIndex
+      : state.games.find((loadedGame) => loadedGame.name === game.name)?.sheetRowIndex;
+    if (!Number.isInteger(rowIndex)) throw new Error("Could not locate this game in the sheet.");
+    if (columnIndex > 25) throw new Error("The play-date column is outside the supported sheet range.");
+
+    const value = formatSheetDate(new Date());
+    await sendSheetWrite({
+      range: `${String.fromCharCode(65 + columnIndex)}${rowIndex + 2}`,
+      value,
+    });
+
+    let confirmed = false;
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, attempt === 0 ? 400 : 800));
+      const rows = await refreshSheet();
+      if (sheetDateValuesMatch(value, rows[rowIndex + 1]?.[columnIndex])) {
+        confirmed = true;
+        break;
       }
     }
+    if (!confirmed) {
+      throw new Error("The sheet did not confirm the play date. Check the Apps Script deployment and refresh.");
+    }
 
-    loadFromSheets();
+    const playedAt = Date.parse(value);
+    setState((current) => ({
+      ...current,
+      results: (current.results || []).map((result) =>
+        result.game.sheetRowIndex === rowIndex ||
+        (!Number.isInteger(result.game.sheetRowIndex) && result.game.name === game.name)
+          ? { ...result, game: { ...result.game, sheetRowIndex: rowIndex, [dateField]: playedAt } }
+          : result
+      ),
+    }));
+  }, [refreshSheet, state.games, state.sheetValues]);
+
+  useEffect(() => {
+    let cancelled = false;
+    refreshSheet().catch((err) => {
+      if (cancelled) return;
+      console.error("Error loading sheet:", err);
+      setState((s) => ({ ...s, sheetLoadError: String(err) }));
+    });
     return () => {
       cancelled = true;
     };
-  }, [state.sheetApiKey, state.sheetSyncTrigger]);
+  }, [refreshSheet, state.sheetSyncTrigger]);
 
   const updateGames = (games) => setState(s=>({...s, games}));
   const updateOptions = (audienceOptions) => setState(s=>({...s, audienceOptions}));
@@ -191,8 +240,8 @@ export default function App(){
         </nav>
 
         <section className="content">
-          {state.route === "library" && <LibraryView state={state} setState={setState} />}
-          {state.route === "results" && <ResultsView state={state} />}
+          {state.route === "library" && <LibraryView state={state} refreshSheet={refreshSheet} />}
+          {state.route === "results" && <ResultsView state={state} onLogPlay={logPlay} />}
           {(!state.route || state.route === "input") && <InputView state={state} setState={setState} />}
         </section>
       </main>
