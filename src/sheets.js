@@ -1,6 +1,6 @@
 export const SHEET_ID = "1JVJlhg5NDrGmB638MyGaSsYAcNHw78SPX4GDfqDMhfQ";
 export const APPS_SCRIPT_URL =
-  "https://script.google.com/macros/s/AKfycbxi6FjuQazB4lXhz-6MwNXdf3C9DUOzEw7kkgj0LWLs/exec";
+  "https://script.google.com/macros/s/AKfycbxhIBelpVY7UOskKFCaHUwk7T_JhPtFEaE6HvKkgfYM998vVmKbT1yIIH_Sw-gq69fKvg/exec";
 export const SHEET_VIEW_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit`;
 
 export function formatSheetDate(date) {
